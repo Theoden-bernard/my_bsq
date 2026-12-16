@@ -106,6 +106,54 @@ int seed_valid(char* seed, t_file_bsq* stat_file)
     return 1;
 }
 
+int print_map(char* seed)
+{
+    for (size_t i = 0; seed[i] != '\0'; i++)
+    {
+        printf("%c", seed[i]);
+    }
+    
+    return 0;
+}
+
+int print_int(int* seed, t_file_bsq* stat_file)
+{
+    int raw = 0;
+    int col = 0;
+
+    for (int i = 0; i < stat_file->size; i++)
+    {
+        if (col == stat_file->lentgh)
+        {
+            col = 0;
+            raw += 1;
+            printf("\n");
+        }
+
+        printf("%d", seed[(raw * stat_file->lentgh) + col]);
+        col += 1;
+    }
+    
+    return 0;
+}
+
+int most_smal(int up, int diagonal, int left)
+{
+    int smal_nbr = up;
+    
+    if (smal_nbr > diagonal)
+    {
+        smal_nbr = diagonal;
+    }
+    
+    if (smal_nbr > left)
+    {
+        smal_nbr = left;
+    }
+
+    return smal_nbr;
+}
+
 /*
 ** Short description : (work in progress) Fill an int array where each cell holds the size
 ** of the biggest square whose bottom-right corner is that cell, to find the biggest square.
@@ -114,28 +162,50 @@ int seed_valid(char* seed, t_file_bsq* stat_file)
 ** @param : stat_file the struct holding raw, lentgh and size
 ** @return : for now always 0
 */
-int* where_square(char* seed, t_file_bsq* stat_file)
+char* where_square(char* seed, t_file_bsq* stat_file)
 {
-    int* map = malloc(sizeof(*map) * (stat_file->size - stat_file->raw));
+    print_map(seed);
+    
+    int* map = malloc(sizeof(*map) * stat_file->size);
     int index = 0;
     int raw = 0;
     int col = 0;
-
+    
     while (index != my_strlen(seed))
     {
-        if (seed[index] == 'o'){
-            map[(raw * (stat_file->lentgh - 1) + col)] = 0;
+        if (col >= stat_file->lentgh)
+        {
+            col = 0;
+            raw += 1;
         }
-
-        if ((raw == 0 || col == 0) && seed[index] != 'o'){
-            map[(raw * (stat_file->lentgh - 1) + col)] = 1;
+        
+        if (seed[index] != 'o' && seed[index] != '\n')
+        {
+            if (raw != 0 && col != 0)
+            {
+                if (map[((raw - 1) * (stat_file->lentgh) + col)] != 0 && map[((raw - 1) * (stat_file->lentgh) + (col - 1))] != 0 && map[(raw * (stat_file->lentgh) + (col - 1))] != 0)
+                {
+                    map[(raw * (stat_file->lentgh) + col)] = most_smal(map[((raw - 1) * (stat_file->lentgh) + col)], map[((raw - 1) * (stat_file->lentgh) + (col - 1))], map[(raw * (stat_file->lentgh) + (col - 1))]) + 1;
+                }else{
+                    map[(raw * (stat_file->lentgh) + col)] = 1;
+                }
+            }
+            else
+            {
+                map[(raw * (stat_file->lentgh) + col)] = 1;
+            }
+            
+            
+        }else
+        {
+            map[(raw * (stat_file->lentgh) + col)] = 0;
         }
-
+        
         col += 1;
         index += 1;
     }
-    
-    (void)stat_file;
+
+    print_int(map, stat_file);
 
     return 0;
 }
@@ -164,6 +234,8 @@ int my_bsq(char* file)
     char* seed = my_malloc(sizeof(*seed) * (stat_file->size + 1));
     past_intro_seed(fd);
     read(fd, seed, stat_file->size);
+
+    where_square(seed, stat_file);
 
     if (seed_valid(seed, stat_file) == -1)
     {
