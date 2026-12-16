@@ -5,7 +5,7 @@
 ** lentgh (length of a map line, '\n' included) and size (raw * lentgh).
 **
 ** @param : stat_file the struct to fill, file_name must already be set
-** @return : stat_file, 0 if the file can't be opened
+** @return : stat_file, 0 if the file can't be opened or stops before the end of the second line
 */
 t_file_bsq* init_struct_size(t_file_bsq* stat_file)
 {
@@ -22,23 +22,37 @@ t_file_bsq* init_struct_size(t_file_bsq* stat_file)
 
     my_memeset(buff, 0, 4096);
 
-    while (c != 10)
+    while (c != '\n')
     {
-        read(fd, &c, 1);
+        if (read(fd, &c, 1) != 1)
+        {
+            close(fd);
+            return 0;
+        }
+        
         buff[index] = c;
         index += 1;
     }
     
     stat_file->raw = my_atoi(buff);
-    my_memeset(buff, 0, 4096);
+
+    if (stat_file->raw == 0)
+    {
+        close(fd);
+        return 0;
+    }
 
     index = 0;
     c = 0;
 
-    while (c != 10)
+    while (c != '\n')
     {
-        read(fd, &c, 1);
-        buff[index] = c;
+        if (read(fd, &c, 1) != 1)
+        {
+            close(fd);
+            return 0;
+        }
+
         index += 1;
     }
 
@@ -61,7 +75,7 @@ void past_intro_seed(int fd)
 {
     char c = 0;
 
-    while (c != 10)
+    while (c != '\n')
     {
         read(fd, &c, 1);
     }
@@ -79,10 +93,11 @@ int seed_valid(char* seed, t_file_bsq* stat_file)
 {
     int index = 0;
     int back = 0;
+    int size_seed = my_strlen(seed);
 
-    while (index < my_strlen(seed))
+    while (index < size_seed)
     {
-        if (seed[index] != '.' && seed[index] != 'o' && seed[index]  != 10)
+        if (seed[index] != '.' && seed[index] != 'o' && seed[index]  != '\n')
         {
             write(2, "[ERROR]: Seed not valid [charactere]\n", my_strlen("[ERROR]: Seed not valid [charactere]\n"));
             return -1;
@@ -90,7 +105,7 @@ int seed_valid(char* seed, t_file_bsq* stat_file)
         
         back += 1;
 
-        if (seed[index] == 10)
+        if (seed[index] == '\n')
         {
             if (stat_file->lentgh != back)
             {
@@ -106,6 +121,12 @@ int seed_valid(char* seed, t_file_bsq* stat_file)
     return 1;
 }
 
+/*
+** Short description : Print the map on the standard output.
+**
+** @param : seed the map (without the first line of the file)
+** @return : always 0
+*/
 int print_map(char* seed)
 {
     for (size_t i = 0; seed[i] != '\0'; i++)
@@ -116,27 +137,102 @@ int print_map(char* seed)
     return 0;
 }
 
-int print_int(int* seed, t_file_bsq* stat_file)
+/*
+** Short description : Find the biggest value of seed_int (the first one if there are several),
+** then draw the matching square in seed with 'x', from its bottom-right corner.
+**
+** @param : seed_int the int array filled by where_square
+** @param : seed the map to draw in (without the first line of the file)
+** @param : stat_file the struct holding lentgh and size
+** @return : 1 if a square is drawn, 0 if the map has no empty cell
+*/
+int print_square(int* seed_int, char* seed, t_file_bsq* stat_file)
 {
-    int raw = 0;
+    t_map_square* stat_map = malloc(sizeof(*stat_map));
+    
+    stat_map->greatest_nbr = 0;
+    stat_map->tmp = 0;
+    stat_map->col_pose = 0;
+    stat_map->raw_pose = 0;
+
     int col = 0;
+    int raw = 0;
 
     for (int i = 0; i < stat_file->size; i++)
     {
         if (col == stat_file->lentgh)
         {
-            col = 0;
             raw += 1;
-            printf("\n");
+            col = 0;
+        }
+        
+        if (seed_int[(raw * stat_file->lentgh) + col] > stat_map->greatest_nbr)
+        {
+            stat_map->greatest_nbr = seed_int[(raw * stat_file->lentgh) + col];
+            stat_map->tmp = seed_int[(raw * stat_file->lentgh) + col];
+            stat_map->col_pose = col;
+            stat_map->raw_pose = raw;
         }
 
-        printf("%d", seed[(raw * stat_file->lentgh) + col]);
         col += 1;
     }
+
+    if (stat_map->tmp != 0)
+    {
+        stat_map->tmp -= 1;
+    }
+    else
+    {
+        free(stat_map);
+        return 0;
+    }
     
-    return 0;
+    col = stat_map->col_pose;
+    raw = stat_map->raw_pose;
+    seed[(raw * stat_file->lentgh) + col] = 'x';
+
+    int tmp_raw = 0;
+    int tmp_col = 0;
+
+    while (stat_map->tmp != 0)
+    {
+        raw -= 1;
+        col -= 1;
+
+        seed[(raw * stat_file->lentgh) + col] = 'x';
+        tmp_col = col;
+        tmp_raw = raw;
+        while (raw < stat_map->raw_pose)
+        {
+            raw += 1;
+            seed[(raw * stat_file->lentgh) + col] = 'x';
+        }
+
+        raw = tmp_raw;
+        
+        while (col < stat_map->col_pose)
+        {
+            col += 1;
+            seed[(raw * stat_file->lentgh) + col] = 'x';
+        }
+    
+        col = tmp_col;
+        
+        stat_map->tmp -= 1;
+    }
+    
+    free(stat_map);
+    return 1;
 }
 
+/*
+** Short description : Find the smallest of three numbers.
+**
+** @param : up the value of the cell above
+** @param : diagonal the value of the cell above on the left
+** @param : left the value of the cell on the left
+** @return : the smallest value
+*/
 int most_smal(int up, int diagonal, int left)
 {
     int smal_nbr = up;
@@ -155,23 +251,22 @@ int most_smal(int up, int diagonal, int left)
 }
 
 /*
-** Short description : (work in progress) Fill an int array where each cell holds the size
-** of the biggest square whose bottom-right corner is that cell, to find the biggest square.
+** Short description : Fill an int array where each cell holds the size of the biggest square
+** whose bottom-right corner is that cell, then draw the biggest square in seed.
 **
 ** @param : seed the map (without the first line of the file)
 ** @param : stat_file the struct holding raw, lentgh and size
-** @return : for now always 0
+** @return : seed, with the biggest square drawn with 'x'
 */
 char* where_square(char* seed, t_file_bsq* stat_file)
-{
-    print_map(seed);
-    
+{   
     int* map = malloc(sizeof(*map) * stat_file->size);
     int index = 0;
     int raw = 0;
     int col = 0;
+    int size_seed = my_strlen(seed);
     
-    while (index != my_strlen(seed))
+    while (index != size_seed)
     {
         if (col >= stat_file->lentgh)
         {
@@ -205,46 +300,65 @@ char* where_square(char* seed, t_file_bsq* stat_file)
         index += 1;
     }
 
-    print_int(map, stat_file);
-
-    return 0;
+    print_square(map, seed, stat_file);
+    free(map);
+    return seed;
 }
 
 /*
 ** Short description : Main logic of the program: get the map size, copy the map
-** into a string and check that it is valid.
+** into a string, check that it is valid, then draw the biggest square and print the map.
 **
 ** @param : file the path of the map file
-** @return : 0 on success, 1 or -1 on error
+** @return : 1 on success, -1 on error
 */
 int my_bsq(char* file)
 {
     t_file_bsq* stat_file = malloc(sizeof(*stat_file) * 1);
-    if (stat_file == NULL) return 1;
+    if (stat_file == NULL) return -1;
     stat_file->file_name = file;
-    init_struct_size(stat_file);
+    
+    if (init_struct_size(stat_file) == 0)
+    {
+        write(2, "[ERROR]: bad initialise stat_file\n", my_strlen("[ERROR]: bad initialise stat_file\n"));
+        free(stat_file);
+        return -1;
+    }
 
     int fd = open_file(stat_file->file_name, O_RDONLY );
 
     if (fd == -1)
     {
+        free(stat_file);
         return -1;
     }
     
     char* seed = my_malloc(sizeof(*seed) * (stat_file->size + 1));
     past_intro_seed(fd);
-    read(fd, seed, stat_file->size);
-
-    where_square(seed, stat_file);
+    
+    if (read(fd, seed, stat_file->size) != stat_file->size)
+    {
+        free(stat_file);
+        free(seed);
+        close(fd);
+        return -1;
+    }
 
     if (seed_valid(seed, stat_file) == -1)
     {
+        free(stat_file);
+        free(seed);
+        close(fd);
         return -1;
     }
+
+    where_square(seed, stat_file);
+
+    print_map(seed);
 
     close(fd);
     free(seed);
     free(stat_file);
 
-    return 0;
+    return 1;
 }

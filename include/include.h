@@ -28,6 +28,13 @@ typedef struct s_file_bsq
     int lentgh;
 }t_file_bsq;
 
+typedef struct s_map_square
+{
+    int greatest_nbr;
+    int tmp;
+    int col_pose;
+    int raw_pose;
+}t_map_square;
 
 int my_bsq(char* file);
 int open_file(char* file, int flag);

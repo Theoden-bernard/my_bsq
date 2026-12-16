@@ -19,7 +19,7 @@ char* my_memeset(char* str, char car, int size)
 }
 
 /* 
-** Short desciption : The function atoi (Array TO Integer) convert string number into number.
+** Short description : The function atoi (Array TO Integer) convert string number into number.
 ** 
 ** @param : str it's string number
 ** @return : integer

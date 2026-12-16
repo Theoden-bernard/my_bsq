@@ -5,7 +5,7 @@
 **
 ** @param : ac the number of arguments
 ** @param : av the arguments, av[1] is the map file
-** @return : 0 on success, 1 if no file is given
+** @return : 0 on success, 1 if no file is given, -1 if my_bsq fails
 */
 int main(int ac, char** av)
 {
@@ -17,7 +17,10 @@ int main(int ac, char** av)
     
     (void)av[1];
     
-    my_bsq(av[1]);
+    if (my_bsq(av[1]) != -1){
+        return 0;
+    }else{
+        return -1;
+    }
 
-    return 0;
 }
